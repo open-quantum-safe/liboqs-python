@@ -214,6 +214,30 @@ def test_free_twice() -> None:
             raise AssertionError(msg)
 
 
+def test_constructor_failure_frees() -> None:
+    lib = oqs.native()
+    real_free = lib.OQS_SIG_free
+    freed: list[object] = []
+
+    def recording_free(ptr: object) -> None:
+        freed.append(ptr)
+        real_free(ptr)
+
+    for alg_name in oqs.get_enabled_sig_mechanisms():
+        freed.clear()
+        with mock.patch.object(lib, "OQS_SIG_free", recording_free):
+            try:
+                oqs.Signature(alg_name, secret_key=b"")
+            except ValueError:
+                pass
+            else:
+                msg = f"An invalid secret key was accepted for {alg_name}"
+                raise AssertionError(msg)
+        if len(freed) != 1:
+            msg = f"{alg_name}: OQS_SIG_free called {len(freed)} times"
+            raise AssertionError(msg)
+
+
 def _wrong_lengths(length: int) -> set[int]:
     # Empty, a bare 32-byte seed (e.g. ML-DSA rho with t1 = 0), off by one either way
     return {0, min(32, length - 1), length - 1, length + 1}
