@@ -420,34 +420,38 @@ class KeyEncapsulation(ct.Structure):
 
         self._kem = native().OQS_KEM_new(ct.create_string_buffer(alg_name.encode()))
 
-        self.method_name = self._kem.contents.method_name
-        self.alg_version = self._kem.contents.alg_version
-        self.claimed_nist_level = self._kem.contents.claimed_nist_level
-        self.ind_cca = self._kem.contents.ind_cca
-        self.length_public_key = self._kem.contents.length_public_key
-        self.length_secret_key = self._kem.contents.length_secret_key
-        self.length_ciphertext = self._kem.contents.length_ciphertext
-        self.length_shared_secret = self._kem.contents.length_shared_secret
-        self.length_keypair_seed = self._kem.contents.length_keypair_seed
+        try:
+            self.method_name = self._kem.contents.method_name
+            self.alg_version = self._kem.contents.alg_version
+            self.claimed_nist_level = self._kem.contents.claimed_nist_level
+            self.ind_cca = self._kem.contents.ind_cca
+            self.length_public_key = self._kem.contents.length_public_key
+            self.length_secret_key = self._kem.contents.length_secret_key
+            self.length_ciphertext = self._kem.contents.length_ciphertext
+            self.length_shared_secret = self._kem.contents.length_shared_secret
+            self.length_keypair_seed = self._kem.contents.length_keypair_seed
 
-        self.details = {
-            "name": self.method_name.decode(),
-            "version": self.alg_version.decode(),
-            "claimed_nist_level": int(self.claimed_nist_level),
-            "is_ind_cca": bool(self.ind_cca),
-            "length_public_key": int(self.length_public_key),
-            "length_secret_key": int(self.length_secret_key),
-            "length_ciphertext": int(self.length_ciphertext),
-            "length_shared_secret": int(self.length_shared_secret),
-            "length_keypair_seed": int(self.length_keypair_seed),
-        }
+            self.details = {
+                "name": self.method_name.decode(),
+                "version": self.alg_version.decode(),
+                "claimed_nist_level": int(self.claimed_nist_level),
+                "is_ind_cca": bool(self.ind_cca),
+                "length_public_key": int(self.length_public_key),
+                "length_secret_key": int(self.length_secret_key),
+                "length_ciphertext": int(self.length_ciphertext),
+                "length_shared_secret": int(self.length_shared_secret),
+                "length_keypair_seed": int(self.length_keypair_seed),
+            }
 
-        if secret_key is not None:
-            _check_length("Secret key", secret_key, self._kem.contents.length_secret_key)
-            self.secret_key = ct.create_string_buffer(
-                secret_key,
-                self._kem.contents.length_secret_key,
-            )
+            if secret_key is not None:
+                _check_length("Secret key", secret_key, self._kem.contents.length_secret_key)
+                self.secret_key = ct.create_string_buffer(
+                    secret_key,
+                    self._kem.contents.length_secret_key,
+                )
+        except BaseException:
+            self.free()
+            raise
 
     def __enter__(self: TKeyEncapsulation) -> TKeyEncapsulation:
         return self
@@ -665,39 +669,43 @@ class Signature(ct.Structure):
 
         self._sig = native().OQS_SIG_new(ct.create_string_buffer(alg_name.encode()))
 
-        self.method_name = self._sig.contents.method_name
-        self.alg_version = self._sig.contents.alg_version
-        self.claimed_nist_level = self._sig.contents.claimed_nist_level
-        self.euf_cma = self._sig.contents.euf_cma
-        self.sig_with_ctx_support = bool(self._sig.contents.sig_with_ctx_support)
-        # External-mu ("extmu") variants (e.g. ML-DSA-*-extmu) reuse the standard
-        # sign/verify API but interpret the message input as the externally
-        # computed mu rather than a raw message.
-        self.is_extmu = "-extmu" in self.method_name.decode()
-        self.length_public_key = self._sig.contents.length_public_key
-        self.length_secret_key = self._sig.contents.length_secret_key
-        self.length_signature = self._sig.contents.length_signature
+        try:
+            self.method_name = self._sig.contents.method_name
+            self.alg_version = self._sig.contents.alg_version
+            self.claimed_nist_level = self._sig.contents.claimed_nist_level
+            self.euf_cma = self._sig.contents.euf_cma
+            self.sig_with_ctx_support = bool(self._sig.contents.sig_with_ctx_support)
+            # External-mu ("extmu") variants (e.g. ML-DSA-*-extmu) reuse the standard
+            # sign/verify API but interpret the message input as the externally
+            # computed mu rather than a raw message.
+            self.is_extmu = "-extmu" in self.method_name.decode()
+            self.length_public_key = self._sig.contents.length_public_key
+            self.length_secret_key = self._sig.contents.length_secret_key
+            self.length_signature = self._sig.contents.length_signature
 
-        self.details = {
-            "name": self.method_name.decode(),
-            "version": self.alg_version.decode(),
-            "claimed_nist_level": int(self.claimed_nist_level),
-            "is_euf_cma": bool(self.euf_cma),
-            "is_suf_cma": bool(self.suf_cma),
-            "supports_context_signing": bool(self.sig_with_ctx_support),
-            "sig_with_ctx_support": bool(self.sig_with_ctx_support),
-            "is_extmu": self.is_extmu,
-            "length_public_key": int(self.length_public_key),
-            "length_secret_key": int(self.length_secret_key),
-            "length_signature": int(self.length_signature),
-        }
+            self.details = {
+                "name": self.method_name.decode(),
+                "version": self.alg_version.decode(),
+                "claimed_nist_level": int(self.claimed_nist_level),
+                "is_euf_cma": bool(self.euf_cma),
+                "is_suf_cma": bool(self.suf_cma),
+                "supports_context_signing": bool(self.sig_with_ctx_support),
+                "sig_with_ctx_support": bool(self.sig_with_ctx_support),
+                "is_extmu": self.is_extmu,
+                "length_public_key": int(self.length_public_key),
+                "length_secret_key": int(self.length_secret_key),
+                "length_signature": int(self.length_signature),
+            }
 
-        if secret_key is not None:
-            _check_length("Secret key", secret_key, self._sig.contents.length_secret_key)
-            self.secret_key = ct.create_string_buffer(
-                secret_key,
-                self._sig.contents.length_secret_key,
-            )
+            if secret_key is not None:
+                _check_length("Secret key", secret_key, self._sig.contents.length_secret_key)
+                self.secret_key = ct.create_string_buffer(
+                    secret_key,
+                    self._sig.contents.length_secret_key,
+                )
+        except BaseException:
+            self.free()
+            raise
 
     def __enter__(self: TSignature) -> TSignature:
         return self
