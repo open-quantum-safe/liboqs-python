@@ -371,6 +371,11 @@ class MechanismNotEnabledError(MechanismNotSupportedError):
         self.message = f"{alg_name} is supported but not enabled by OQS" + enabled_str
 
 
+# OQS_KEM_encaps_derand and the matching OQS_KEM fields (length_encaps_seed,
+# encaps_derand) are absent from older liboqs releases.
+_KEM_ENCAPS_DERAND_SUPPORTED = hasattr(native(), "OQS_KEM_encaps_derand")
+
+
 class KeyEncapsulation(ct.Structure):
     """
     An OQS KeyEncapsulation wraps native/C liboqs OQS_KEM structs.
@@ -380,12 +385,16 @@ class KeyEncapsulation(ct.Structure):
     Python                 |  C liboqs
     -------------------------------
     generate_keypair      |  keypair
-    generate_keypair_seed |  keypair
+    generate_keypair_seed |  keypair_derand
     encap_secret          |  encaps
+    encap_secret_seed     |  encaps_derand
     decap_secret          |  decaps
     free                  |  OQS_KEM_free
     """
 
+    # Matches OQS_KEM in liboqs 0.17.0. Fields from length_encaps_seed onward are
+    # laid out differently in older liboqs and are only read when
+    # _KEM_ENCAPS_DERAND_SUPPORTED (callbacks are never read by the wrapper).
     _fields_: ClassVar[Sequence[tuple[str, Any]]] = [
         ("method_name", ct.c_char_p),
         ("alg_version", ct.c_char_p),
@@ -396,8 +405,10 @@ class KeyEncapsulation(ct.Structure):
         ("length_ciphertext", ct.c_size_t),
         ("length_shared_secret", ct.c_size_t),
         ("length_keypair_seed", ct.c_size_t),
+        ("length_encaps_seed", ct.c_size_t),
         ("keypair_derand_cb", ct.c_void_p),
         ("keypair_cb", ct.c_void_p),
+        ("encaps_derand_cb", ct.c_void_p),
         ("encaps_cb", ct.c_void_p),
         ("decaps_cb", ct.c_void_p),
     ]
@@ -433,6 +444,11 @@ class KeyEncapsulation(ct.Structure):
             self.length_ciphertext = self._kem.contents.length_ciphertext
             self.length_shared_secret = self._kem.contents.length_shared_secret
             self.length_keypair_seed = self._kem.contents.length_keypair_seed
+            # Older liboqs has no length_encaps_seed field; reading it would
+            # return the next field (a function pointer) instead.
+            self.length_encaps_seed = (
+                self._kem.contents.length_encaps_seed if _KEM_ENCAPS_DERAND_SUPPORTED else 0
+            )
 
             self.details = {
                 "name": self.method_name.decode(),
@@ -444,6 +460,7 @@ class KeyEncapsulation(ct.Structure):
                 "length_ciphertext": int(self.length_ciphertext),
                 "length_shared_secret": int(self.length_shared_secret),
                 "length_keypair_seed": int(self.length_keypair_seed),
+                "length_encaps_seed": int(self.length_encaps_seed),
             }
 
             if secret_key is not None:
@@ -548,6 +565,47 @@ class KeyEncapsulation(ct.Structure):
         if rv == OQS_SUCCESS:
             return bytes(ciphertext), bytes(shared_secret)
         msg = "Can not encapsulate secret"
+        raise RuntimeError(msg)
+
+    def encap_secret_seed(self, public_key: bytes, seed: bytes) -> tuple[bytes, bytes]:
+        """
+        Deterministically encapsulate a secret using the provided public key and seed.
+
+        The same public key and seed always give the same ciphertext and shared
+        secret, so the seed must be secret and never reused. This is intended for
+        testing and known-answer tests; use encap_secret() otherwise.
+
+        :param public_key: the peer's public key.
+        :param seed: length_encaps_seed bytes of randomness.
+        :return: a (ciphertext, shared_secret) tuple.
+        """
+        if self.length_encaps_seed == 0:
+            msg = f"Encapsulation with seed is not supported. Got {self.alg_name}."
+            raise RuntimeError(msg)
+
+        _check_length("Public key", public_key, self._kem.contents.length_public_key)
+        _check_length("Seed", seed, self.length_encaps_seed)
+        c_public_key = ct.create_string_buffer(
+            public_key,
+            self._kem.contents.length_public_key,
+        )
+        c_seed = ct.create_string_buffer(seed, self.length_encaps_seed)
+        ciphertext: ct.Array[ct.c_char] = ct.create_string_buffer(
+            self._kem.contents.length_ciphertext,
+        )
+        shared_secret: ct.Array[ct.c_char] = ct.create_string_buffer(
+            self._kem.contents.length_shared_secret,
+        )
+        rv = native().OQS_KEM_encaps_derand(
+            self._kem,
+            ct.byref(ciphertext),
+            ct.byref(shared_secret),
+            c_public_key,
+            c_seed,
+        )
+        if rv == OQS_SUCCESS:
+            return bytes(ciphertext), bytes(shared_secret)
+        msg = "Can not encapsulate secret with provided seed"
         raise RuntimeError(msg)
 
     def decap_secret(self, ciphertext: Union[int, bytes]) -> bytes:

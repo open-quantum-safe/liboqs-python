@@ -36,6 +36,106 @@ def check_seed_generation(alg_name: str) -> None:
         assert shared_secret_client == shared_secret_server  # noqa: S101
 
 
+def test_encaps_seed() -> tuple[None, str]:
+    for alg_name in oqs.get_enabled_kem_mechanisms():
+        if any(item in alg_name for item in disabled_KEM_patterns):
+            continue
+        with oqs.KeyEncapsulation(alg_name) as kem:
+            if kem.length_encaps_seed == 0:
+                # Skip KEMs that do not support derandomized encapsulation
+                continue
+        yield check_encaps_seed, alg_name
+
+
+def check_encaps_seed(alg_name: str) -> None:
+    with oqs.KeyEncapsulation(alg_name) as kem:
+        public_key = kem.generate_keypair()
+        seed = os.urandom(kem.length_encaps_seed)
+        ciphertext, shared_secret = kem.encap_secret_seed(public_key, seed)
+        if kem.encap_secret_seed(public_key, seed) != (ciphertext, shared_secret):
+            msg = f"{alg_name}: encap_secret_seed() is not deterministic"
+            raise AssertionError(msg)
+        if kem.decap_secret(ciphertext) != shared_secret:
+            msg = f"{alg_name}: decapsulated secret does not match"
+            raise AssertionError(msg)
+        other_seed = bytes(b ^ 0xFF for b in seed)
+        if kem.encap_secret_seed(public_key, other_seed)[0] == ciphertext:
+            msg = f"{alg_name}: different seeds gave the same ciphertext"
+            raise AssertionError(msg)
+        for n in _wrong_lengths(kem.length_encaps_seed):
+            _assert_raises_value_error(
+                f"{alg_name}: encap_secret_seed() with a {n}-byte seed",
+                kem.encap_secret_seed,
+                public_key,
+                bytes(n),
+            )
+        for n in _wrong_lengths(kem.length_public_key):
+            _assert_raises_value_error(
+                f"{alg_name}: encap_secret_seed() with a {n}-byte public key",
+                kem.encap_secret_seed,
+                bytes(n),
+                seed,
+            )
+
+
+def test_encaps_seed_lengths() -> None:
+    # FIPS 203: ML-KEM key generation takes d || z (64 bytes), encapsulation takes m (32 bytes)
+    for alg_name in ("ML-KEM-512", "ML-KEM-768", "ML-KEM-1024"):
+        if not oqs.is_kem_enabled(alg_name):
+            continue
+        with oqs.KeyEncapsulation(alg_name) as kem:
+            if (kem.length_keypair_seed, kem.length_encaps_seed) != (64, 32):
+                msg = (
+                    f"{alg_name}: seed lengths {kem.length_keypair_seed}, "
+                    f"{kem.length_encaps_seed}; expected 64, 32"
+                )
+                raise AssertionError(msg)
+            if kem.details["length_encaps_seed"] != 32:
+                msg = f"{alg_name}: details['length_encaps_seed'] is not 32"
+                raise AssertionError(msg)
+
+
+def test_struct_layout_matches_liboqs() -> None:
+    # liboqs sets all five callbacks for every KEM (schemes without derandomized
+    # support get stubs that return OQS_ERROR). If the ctypes fields drift from
+    # liboqs's OQS_KEM, some of these read a length field (often 0) or the same
+    # function twice.
+    if not oqs.oqs._KEM_ENCAPS_DERAND_SUPPORTED:  # noqa: SLF001
+        return
+    callbacks = ("keypair_derand_cb", "keypair_cb", "encaps_derand_cb", "encaps_cb", "decaps_cb")
+    for alg_name in oqs.get_enabled_kem_mechanisms():
+        with oqs.KeyEncapsulation(alg_name) as kem:
+            native_kem = kem._kem.contents  # noqa: SLF001
+            pointers = [getattr(native_kem, name) for name in callbacks]
+            if not all(pointers) or len(set(pointers)) != len(pointers):
+                found = dict(zip(callbacks, pointers, strict=True))
+                msg = f"{alg_name}: KEM callbacks look misaligned: {found}"
+                raise AssertionError(msg)
+
+
+def test_encaps_seed_unsupported() -> None:
+    # A liboqs without OQS_KEM_encaps_derand must report no encaps seed and
+    # raise rather than read a field it does not have or call into liboqs.
+    alg_name = "ML-KEM-768"
+    if not oqs.is_kem_enabled(alg_name):
+        return
+    with (
+        mock.patch.object(oqs.oqs, "_KEM_ENCAPS_DERAND_SUPPORTED", new=False),
+        oqs.KeyEncapsulation(alg_name) as kem,
+    ):
+        public_key = kem.generate_keypair()
+        if kem.length_encaps_seed != 0 or kem.details["length_encaps_seed"] != 0:
+            msg = "length_encaps_seed is nonzero without OQS_KEM_encaps_derand"
+            raise AssertionError(msg)
+        try:
+            kem.encap_secret_seed(public_key, bytes(32))
+        except RuntimeError:
+            pass
+        else:
+            msg = "encap_secret_seed() did not raise without OQS_KEM_encaps_derand"
+            raise AssertionError(msg)
+
+
 def test_correctness() -> tuple[None, str]:
     for alg_name in oqs.get_enabled_kem_mechanisms():
         if any(item in alg_name for item in disabled_KEM_patterns):
