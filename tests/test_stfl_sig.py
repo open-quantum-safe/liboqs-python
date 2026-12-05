@@ -3,6 +3,8 @@ import ctypes as ct
 import logging
 import platform  # to learn the OS we're on
 import random
+import threading
+import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from unittest import mock
@@ -286,6 +288,103 @@ def _assert_raises_value_error(
         pass
     else:
         msg = f"{label} did not raise ValueError"
+        raise AssertionError(msg)
+
+
+_LOCK_TEST_ALG = "XMSS-SHA2_10_256"
+
+
+def _slow_native(name: str, events: list[str]) -> tuple[Callable[..., int], dict[str, int]]:
+    """
+    Wrap a native liboqs function so that each call sleeps while in progress.
+
+    ctypes releases the GIL during native calls, so without a lock in the
+    wrapper, concurrent callers overlap inside liboqs. The sleep makes any
+    overlap certain to be observed rather than depending on timing.
+    """
+    real = getattr(oqs.native(), name)
+    state = {"active": 0, "max_active": 0}
+    counter_lock = threading.Lock()
+
+    def slow(*args: object) -> int:
+        with counter_lock:
+            state["active"] += 1
+            state["max_active"] = max(state["max_active"], state["active"])
+            events.append(f"{name} start")
+        time.sleep(0.05)
+        try:
+            return real(*args)
+        finally:
+            with counter_lock:
+                state["active"] -= 1
+                events.append(f"{name} end")
+
+    return slow, state
+
+
+def test_concurrent_sign_is_serialized() -> None:
+    # Two threads signing with the same stateful key at once could both use the
+    # same one-time key index, which breaks XMSS/LMS security.
+    if _LOCK_TEST_ALG not in oqs.get_enabled_stateful_sig_mechanisms():
+        return
+    events: list[str] = []
+    slow_sign, state = _slow_native("OQS_SIG_STFL_sign", events)
+    messages = [f"message {i}".encode() for i in range(4)]
+    signatures: dict[bytes, bytes] = {}
+    with oqs.StatefulSignature(_LOCK_TEST_ALG) as sig:
+        public_key = sig.generate_keypair()
+        with mock.patch.object(oqs.native(), "OQS_SIG_STFL_sign", slow_sign):
+
+            def sign(message: bytes) -> None:
+                signatures[message] = sig.sign(message)
+
+            threads = [threading.Thread(target=sign, args=(m,)) for m in messages]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+
+        if state["max_active"] != 1:
+            msg = f"{state['max_active']} OQS_SIG_STFL_sign calls overlapped"
+            raise AssertionError(msg)
+        if sorted(signatures) != sorted(messages):
+            msg = "Not every thread produced a signature"
+            raise AssertionError(msg)
+        for message, signature in signatures.items():
+            if not sig.verify(message, signature, public_key):
+                msg = "A concurrently produced signature does not verify"
+                raise AssertionError(msg)
+        # An XMSS signature starts with its 4-byte one-time key index (RFC 8391)
+        indices = {signature[:4] for signature in signatures.values()}
+        if len(indices) != len(messages):
+            msg = "Concurrent signatures reused a one-time key index"
+            raise AssertionError(msg)
+        if sig.sigs_remaining() != sig.sigs_total() - len(messages):
+            msg = "sigs_remaining() does not reflect every signature"
+            raise AssertionError(msg)
+
+
+def test_free_waits_for_sign() -> None:
+    # free() racing with sign() would free the secret key while liboqs uses it.
+    if _LOCK_TEST_ALG not in oqs.get_enabled_stateful_sig_mechanisms():
+        return
+    events: list[str] = []
+    slow_sign, _ = _slow_native("OQS_SIG_STFL_sign", events)
+    sig = oqs.StatefulSignature(_LOCK_TEST_ALG)
+    try:
+        sig.generate_keypair()
+        with mock.patch.object(oqs.native(), "OQS_SIG_STFL_sign", slow_sign):
+            signer = threading.Thread(target=sig.sign, args=(b"message",))
+            signer.start()
+            while "OQS_SIG_STFL_sign start" not in events:
+                time.sleep(0.001)
+            sig.free()
+            events.append("free returned")
+            signer.join()
+    finally:
+        sig.free()
+    if events != ["OQS_SIG_STFL_sign start", "OQS_SIG_STFL_sign end", "free returned"]:
+        msg = f"free() did not wait for sign(): {events}"
         raise AssertionError(msg)
 
 
