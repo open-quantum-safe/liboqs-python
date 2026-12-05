@@ -11,12 +11,14 @@ from __future__ import annotations
 
 import ctypes as ct  # to call native
 import ctypes.util as ctu
+import functools
 import importlib.metadata  # to determine module version at runtime
 import logging
 import platform  # to learn the OS we're on
 import re
 import subprocess
 import tempfile  # to install liboqs on demand
+import threading
 import time
 import os
 
@@ -40,7 +42,7 @@ from typing import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence, Iterable
+    from collections.abc import Callable, Sequence, Iterable
     from types import TracebackType
 
 TKeyEncapsulation = TypeVar("TKeyEncapsulation", bound="KeyEncapsulation")
@@ -1036,6 +1038,20 @@ def _stfl_keygen_and_sign_supported(alg_name: str) -> bool:
         native().OQS_SIG_STFL_free(sig)
 
 
+_T = TypeVar("_T")
+
+
+def _locked(method: Callable[..., _T]) -> Callable[..., _T]:
+    """Run a StatefulSignature method while holding the instance's lock."""
+
+    @functools.wraps(method)
+    def wrapper(self: StatefulSignature, *args: Any, **kwargs: Any) -> _T:
+        with self._lock:
+            return method(self, *args, **kwargs)
+
+    return wrapper
+
+
 class StatefulSignature(ct.Structure):
     """
     An OQS StatefulSignature wraps native/C liboqs OQS_SIG structs.
@@ -1051,6 +1067,11 @@ class StatefulSignature(ct.Structure):
     sigs_remaining     |  OQS_SIG_STFL_sigs_remaining
     sigs_total         |  OQS_SIG_STFL_sigs_total
 
+    A StatefulSignature can be shared between threads: its methods hold a
+    per-instance lock, so two threads signing at once cannot use the same
+    one-time key, and free() waits for any call in progress. The lock does not
+    protect against loading the same secret key into two instances, or into
+    two processes; each copy would then reuse one-time keys.
     """
 
     _fields_: ClassVar[Sequence[tuple[str, Any]]] = [
@@ -1077,6 +1098,10 @@ class StatefulSignature(ct.Structure):
         :param secret_key: Optional secret key to load.
         """
         super().__init__()
+        # Held by every method that uses the native handles. ctypes releases the
+        # GIL during native calls, so without it, threads would run concurrently
+        # inside liboqs on the same secret key.
+        self._lock = threading.Lock()
 
         _check_alg(alg_name)
 
@@ -1167,6 +1192,7 @@ class StatefulSignature(ct.Structure):
             msg = "Secret‑key deserialization failed"
             raise RuntimeError(msg)
 
+    @_locked
     def generate_keypair(self) -> bytes:
         """
         Generate a new keypair for the stateful signature.
@@ -1208,6 +1234,7 @@ class StatefulSignature(ct.Structure):
             raise RuntimeError(msg)
         return pk_buf.raw
 
+    @_locked
     def sign(self, message: bytes) -> bytes:
         """
         Sign the provided message and return the signature.
@@ -1249,6 +1276,7 @@ class StatefulSignature(ct.Structure):
             raise ValueError(msg)
         return bytes(cast("bytes", c_signature[: c_signature_len.value]))
 
+    @_locked
     def verify(self, message: bytes, signature: bytes, public_key: bytes) -> bool:
         """
         Verify the provided signature on the message; returns True if valid.
@@ -1267,6 +1295,7 @@ class StatefulSignature(ct.Structure):
         rc = native().OQS_SIG_STFL_verify(self._sig, msg, len(message), sig, len(signature), pk)
         return rc == OQS_SUCCESS
 
+    @_locked
     def export_secret_key(self) -> bytes:
         """
         Serialize the secret key to bytes.
@@ -1291,6 +1320,7 @@ class StatefulSignature(ct.Structure):
         native().OQS_MEM_secure_free(buf_ptr, buf_len.value)
         return data
 
+    @_locked
     def sigs_total(self) -> int:
         """Get the total number of signatures that can be made with the secret key."""
         self._check_not_freed()
@@ -1301,6 +1331,7 @@ class StatefulSignature(ct.Structure):
             raise RuntimeError(msg)
         return total.value
 
+    @_locked
     def sigs_remaining(self) -> int:
         """Get the number of remaining signatures that can be made with the secret key."""
         self._check_not_freed()
@@ -1314,6 +1345,7 @@ class StatefulSignature(ct.Structure):
             raise ValueError(msg)
         return remain.value
 
+    @_locked
     def export_used_keys(self) -> list[bytes]:
         """Export the list of used keys."""
         return self._used_keys.copy()
@@ -1331,6 +1363,7 @@ class StatefulSignature(ct.Structure):
         """Free the resources when exiting the context."""
         self.free()
 
+    @_locked
     def free(self) -> None:
         """
         Free the native resources. Calling it more than once is safe.
