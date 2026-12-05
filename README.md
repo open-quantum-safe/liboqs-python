@@ -242,6 +242,13 @@ Note: `StatefulSignature` requires liboqs to be built with
 that flag, instantiating `StatefulSignature` raises `RuntimeError` (the public
 C ABI for stateful signatures is only available when the flag is set).
 
+liboqs caches some OpenSSL objects for the life of the process. Programs that
+check for memory leaks at exit can call `oqs.destroy()` to free them, but only
+once they are completely finished with liboqs: using liboqs-python afterwards,
+in any thread, can make liboqs terminate the process. Multithreaded programs
+can call `oqs.thread_stop()` at the end of each worker thread to release that
+thread's OpenSSL resources. Neither function is called automatically.
+
 The liboqs-python project should be in the `PYTHONPATH`. To ensure this on
 UNIX-like systems, execute
 
