@@ -229,7 +229,10 @@ string identifying one of the mechanisms supported by liboqs; these can be
 enumerated using the `get_enabled_kem_mechanisms()`,
 `get_enabled_sig_mechanisms()` and `get_enabled_stateful_sig_mechanisms()`
 functions. ML-KEM key pairs can also be deterministically generated from a
-seed using `KeyEncapsulation.generate_keypair_seed()`.
+seed using `KeyEncapsulation.generate_keypair_seed()`, and ML-KEM
+encapsulation can be made deterministic using
+`KeyEncapsulation.encap_secret_seed()` (for testing; the seed must be secret
+and never reused).
 The files in `examples/` demonstrate the wrapper's API. Support for alternative
 RNGs is provided via the `randombytes_*()` functions.
 
