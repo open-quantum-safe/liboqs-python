@@ -402,7 +402,7 @@ class KeyEncapsulation(ct.Structure):
         ("decaps_cb", ct.c_void_p),
     ]
 
-    def __init__(self, alg_name: str, secret_key: Union[int, bytes, None] = None) -> None:
+    def __init__(self, alg_name: str, secret_key: Optional[bytes] = None) -> None:
         """
         Create new KeyEncapsulation with the given algorithm.
 
@@ -419,6 +419,9 @@ class KeyEncapsulation(ct.Structure):
             raise MechanismNotSupportedError(alg_name)
 
         self._kem = native().OQS_KEM_new(ct.create_string_buffer(alg_name.encode()))
+        if not self._kem:
+            msg = f"Could not allocate OQS_KEM for {alg_name}"
+            raise RuntimeError(msg)
 
         try:
             self.method_name = self._kem.contents.method_name
@@ -652,7 +655,7 @@ class Signature(ct.Structure):
         ("verify_with_ctx_cb", ct.c_void_p),
     ]
 
-    def __init__(self, alg_name: str, secret_key: Union[int, bytes, None] = None) -> None:
+    def __init__(self, alg_name: str, secret_key: Optional[bytes] = None) -> None:
         """
         Create new Signature with the given algorithm.
 
@@ -668,12 +671,16 @@ class Signature(ct.Structure):
             raise MechanismNotSupportedError(alg_name)
 
         self._sig = native().OQS_SIG_new(ct.create_string_buffer(alg_name.encode()))
+        if not self._sig:
+            msg = f"Could not allocate OQS_SIG for {alg_name}"
+            raise RuntimeError(msg)
 
         try:
             self.method_name = self._sig.contents.method_name
             self.alg_version = self._sig.contents.alg_version
             self.claimed_nist_level = self._sig.contents.claimed_nist_level
             self.euf_cma = self._sig.contents.euf_cma
+            self.suf_cma = self._sig.contents.suf_cma
             self.sig_with_ctx_support = bool(self._sig.contents.sig_with_ctx_support)
             # External-mu ("extmu") variants (e.g. ML-DSA-*-extmu) reuse the standard
             # sign/verify API but interpret the message input as the externally

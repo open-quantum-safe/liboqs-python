@@ -1,3 +1,4 @@
+import ctypes as ct
 import os
 import platform  # to learn the OS we're on
 import random
@@ -177,6 +178,21 @@ def test_constructor_failure_frees() -> None:
                 raise AssertionError(msg)
         if len(freed) != 1:
             msg = f"{alg_name}: OQS_KEM_free called {len(freed)} times"
+            raise AssertionError(msg)
+
+
+def test_new_returning_null_raises_runtime_error() -> None:
+    alg_name = oqs.get_enabled_kem_mechanisms()[0]
+    null = ct.POINTER(oqs.KeyEncapsulation)()
+    with mock.patch.object(oqs.native(), "OQS_KEM_new", return_value=null):
+        try:
+            oqs.KeyEncapsulation(alg_name)
+        except RuntimeError as e:
+            if alg_name not in str(e):
+                msg = f"RuntimeError does not name {alg_name}: {e}"
+                raise AssertionError(msg) from e
+        else:
+            msg = "A NULL OQS_KEM_new result was not reported"
             raise AssertionError(msg)
 
 
