@@ -6,6 +6,7 @@ from oqs.oqs import (
     MechanismNotSupportedError,
     Signature,
     StatefulSignature,
+    destroy,
     get_enabled_kem_mechanisms,
     get_enabled_sig_mechanisms,
     get_enabled_stateful_sig_mechanisms,
@@ -18,6 +19,7 @@ from oqs.oqs import (
     native,
     oqs_python_version,
     oqs_version,
+    thread_stop,
 )
 
 __all__ = (
@@ -28,6 +30,7 @@ __all__ = (
     "MechanismNotSupportedError",
     "Signature",
     "StatefulSignature",
+    "destroy",
     "get_enabled_kem_mechanisms",
     "get_enabled_sig_mechanisms",
     "get_enabled_stateful_sig_mechanisms",
@@ -40,4 +43,5 @@ __all__ = (
     "oqs_python_version",
     "oqs_version",
     "sig_supports_context",
+    "thread_stop",
 )

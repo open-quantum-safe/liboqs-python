@@ -295,6 +295,34 @@ def native() -> ct.CDLL:
 
 # liboqs initialization
 native().OQS_init()
+native().OQS_destroy.restype = None
+native().OQS_thread_stop.restype = None
+
+
+def destroy() -> None:
+    """
+    Free the OpenSSL objects that liboqs has cached, e.g., to keep leak checkers quiet.
+
+    Call this only once the process is completely finished with liboqs. Do not
+    use liboqs-python afterwards, in any thread: liboqs does not fetch these
+    objects again, so a later operation that uses OpenSSL (such as an AES-based
+    algorithm) can make liboqs terminate the process. Calling destroy() more
+    than once is harmless. It is not registered to run automatically at exit,
+    because code that still runs at shutdown (daemon threads, other exit
+    handlers) might use liboqs after it.
+    """
+    native().OQS_destroy()
+
+
+def thread_stop() -> None:
+    """
+    Release the calling thread's OpenSSL resources used by liboqs.
+
+    liboqs recommends that each thread of a multithreaded application call this
+    before the thread stops. It affects only the calling thread; other threads,
+    and later liboqs use in this thread, keep working.
+    """
+    native().OQS_thread_stop()
 
 
 def oqs_version() -> str:
