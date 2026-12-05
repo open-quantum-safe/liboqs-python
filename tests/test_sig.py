@@ -1,3 +1,4 @@
+import ctypes as ct
 import platform  # to learn the OS we're on
 import random
 from collections.abc import Callable
@@ -236,6 +237,30 @@ def test_constructor_failure_frees() -> None:
         if len(freed) != 1:
             msg = f"{alg_name}: OQS_SIG_free called {len(freed)} times"
             raise AssertionError(msg)
+
+
+def test_new_returning_null_raises_runtime_error() -> None:
+    alg_name = oqs.get_enabled_sig_mechanisms()[0]
+    null = ct.POINTER(Signature)()
+    with mock.patch.object(native(), "OQS_SIG_new", return_value=null):
+        try:
+            Signature(alg_name)
+        except RuntimeError as e:
+            if alg_name not in str(e):
+                msg = f"RuntimeError does not name {alg_name}: {e}"
+                raise AssertionError(msg) from e
+        else:
+            msg = "A NULL OQS_SIG_new result was not reported"
+            raise AssertionError(msg)
+
+
+def test_suf_cma_matches_native() -> None:
+    for alg_name in oqs.get_enabled_sig_mechanisms():
+        with Signature(alg_name) as sig:
+            expected = bool(sig._sig.contents.suf_cma)  # noqa: SLF001
+            if bool(sig.suf_cma) != expected or sig.details["is_suf_cma"] != expected:
+                msg = f"{alg_name}: suf_cma does not match liboqs ({expected})"
+                raise AssertionError(msg)
 
 
 def _wrong_lengths(length: int) -> set[int]:
