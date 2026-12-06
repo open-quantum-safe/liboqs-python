@@ -117,6 +117,37 @@ def test_install_stops_at_first_failing_command() -> None:
     assert len(commands) == 1  # noqa: S101
 
 
+def test_load_after_install_searches_lib64() -> None:
+    # CMake's GNUInstallDirs installs liboqs into lib64 on 64-bit Fedora, RHEL
+    # and openSUSE, so the library must also be looked up there after liboqs
+    # has been installed automatically.
+    searched: list[list[Path]] = []
+
+    def fake_load_shared_obj(
+        name: str, additional_searching_paths: list[Path] | None = None
+    ) -> object:
+        searched.append(list(additional_searching_paths or []))
+        if len(searched) == 1:
+            msg = f"No {name} shared libraries found"
+            raise RuntimeError(msg)
+        if not any(path.name == "lib64" for path in searched[-1]):
+            msg = f"No {name} shared libraries found"
+            raise RuntimeError(msg)
+        return object()
+
+    with (
+        mock.patch.dict(oqs.oqs.environ, {"OQS_INSTALL_PATH": "liboqs-install"}),
+        mock.patch.object(oqs.oqs.platform, "system", return_value="Linux"),
+        mock.patch.object(oqs.oqs, "_load_shared_obj", fake_load_shared_obj),
+        mock.patch.object(oqs.oqs, "_install_liboqs") as fake_install,
+    ):
+        oqs.oqs._load_liboqs()  # noqa: SLF001
+
+    fake_install.assert_called_once()
+    assert len(searched) == 2  # noqa: S101
+    assert Path("liboqs-install") / "lib64" in searched[1]  # noqa: S101
+
+
 if __name__ == "__main__":
     try:
         import nose2
