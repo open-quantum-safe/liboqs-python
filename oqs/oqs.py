@@ -275,7 +275,7 @@ def _load_liboqs() -> ct.CDLL:
         try:
             liboqs = _load_shared_obj(
                 name="oqs",
-                additional_searching_paths=[oqs_lib_dir],
+                additional_searching_paths=[oqs_lib_dir, oqs_lib64_dir],
             )
             assert liboqs  # noqa: S101
         except RuntimeError:
