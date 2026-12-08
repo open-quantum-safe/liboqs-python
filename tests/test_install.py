@@ -105,6 +105,32 @@ def check_invalid_liboqs_version_is_rejected(oqs_version_to_install: str) -> Non
     assert commands == [], f"commands ran for {oqs_version_to_install!r}"  # noqa: S101
 
 
+def test_load_liboqs_finds_lib64_after_install() -> None:
+    target_directory = Path(tempfile.gettempdir()) / "oqs-install"
+    library = mock.sentinel.liboqs
+    install = mock.Mock()
+
+    def fake_load(name: str, additional_searching_paths: list[Path]) -> object:
+        # The library exists only after installation, and only under lib64.
+        if install.called and target_directory / "lib64" in additional_searching_paths:
+            return library
+        msg = f"No {name} shared libraries found"
+        raise RuntimeError(msg)
+
+    with (
+        mock.patch.dict(oqs.oqs.environ, {"OQS_INSTALL_PATH": str(target_directory)}),
+        mock.patch.object(oqs.oqs.platform, "system", return_value="Linux"),
+        mock.patch.object(oqs.oqs, "_install_liboqs", install),
+        mock.patch.object(oqs.oqs, "_load_shared_obj", side_effect=fake_load) as load,
+    ):
+        assert oqs.oqs._load_liboqs() is library  # noqa: S101, SLF001
+
+    install.assert_called_once_with(
+        target_directory=target_directory, oqs_version_to_install=oqs.oqs.OQS_VERSION
+    )
+    assert load.call_count == 2  # noqa: S101
+
+
 def test_install_stops_at_first_failing_command() -> None:
     commands: list[tuple[object, dict[str, object]]] = []
     try:
