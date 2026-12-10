@@ -109,11 +109,11 @@ version; a maintenance release such as liboqs-python 0.16.0.1 installs liboqs
 0.16.0. Set the `PYOQS_VERSION` environment variable to override this:
 
 ```shell
-export PYOQS_VERSION=0.16.0   # install a specific liboqs release
+export PYOQS_VERSION=0.17.0   # install a specific liboqs release
 export PYOQS_VERSION=latest   # install liboqs from main (HEAD)
 ```
 
-Other values must be a liboqs release version, e.g., `0.16.0` or `0.16.0-rc1`.
+Other values must be a liboqs release version, e.g., `0.17.0` or `0.17.0-rc1`.
 
 ### Install and activate a Python virtual environment
 

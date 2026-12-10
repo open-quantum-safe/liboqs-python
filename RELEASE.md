@@ -1,48 +1,65 @@
-# liboqs-python version 0.16.0.2
+# liboqs-python version 0.17.0
 
 ---
 
-This is a maintenance release of liboqs-python 0.16.0 that fixes a security
-issue. It is still built for liboqs 0.16.0. All users of liboqs-python
-0.16.0.1 or earlier should upgrade.
+This release of liboqs-python is built for liboqs 0.17.0. If liboqs is not
+found at runtime, liboqs-python now installs liboqs 0.17.0 automatically.
 
-# Security fix in version 0.16.0.2
+# Added in version 0.17.0
 
-- **ML-DSA signature forgery and ML-KEM shared-secret recovery with short
-  public keys**
-  ([GHSA-w696-4vrr-x6x3](https://github.com/open-quantum-safe/liboqs-python/security/advisories/GHSA-w696-4vrr-x6x3)).
-  liboqs-python did not check the length of public keys, ciphertexts, and
-  secret keys, and silently zero-padded a short value before passing it to
-  liboqs. If an application passed an empty or very short public key, for
-  example because a key field was missing or truncated, `Signature.verify`
-  could accept a forged ML-DSA signature on any message, and
-  `KeyEncapsulation.encap_secret` could produce an ML-KEM shared secret that
-  anyone who sees the ciphertext can compute. `StatefulSignature.verify`
-  instead let liboqs read past the end of a short public key. Public keys,
-  ciphertexts, and secret keys of the wrong length now raise `ValueError`.
+- Updated to liboqs 0.17.0.
+- `KeyEncapsulation.encap_secret_seed(public_key, seed)` encapsulates
+  deterministically from a seed, using `OQS_KEM_encaps_derand`. In liboqs
+  0.17.0 only ML-KEM supports this, with a 32-byte seed. The new
+  `length_encaps_seed` attribute, also in `details`, gives the seed length, or
+  0 if the algorithm or the loaded liboqs does not support it.
+- `oqs.destroy()` frees the OpenSSL objects that liboqs caches for the life of
+  the process, and `oqs.thread_stop()` releases the calling thread's OpenSSL
+  resources. Neither is called automatically. Call `destroy()` only once the
+  process is completely finished with liboqs; see
+  [README.md](https://github.com/open-quantum-safe/liboqs-python/blob/main/README.md).
 
-# Other fixes in version 0.16.0.2
+# Fixes in version 0.17.0
 
-- **`StatefulSignature` releases its native resources.** `free()`, which is
-  also called when a `with` block exits, now frees the native `OQS_SIG_STFL`
-  struct and securely erases and frees the native secret key. Both previously
-  leaked.
-- **`free()` is safe to call more than once.** Calling `free()` on a
-  `KeyEncapsulation` or `Signature` after its `with` block had exited
-  previously freed the native struct twice.
+- **`StatefulSignature` is safe to share between threads.** Its methods now
+  hold a per-instance lock. Previously two threads signing with the same
+  instance ran concurrently inside liboqs and could use the same one-time key,
+  which breaks the security of XMSS and LMS. The lock does not help if the
+  same secret key is loaded into two instances or two processes.
+- `Signature.suf_cma` and `details["is_suf_cma"]` now report whether the
+  algorithm is SUF-CMA. They were always `False`.
+- The `KeyEncapsulation` and `Signature` constructors free the native struct
+  when they raise, for example on a secret key of the wrong length. It
+  previously leaked.
 
-# Behavior changes in version 0.16.0.2
+# Behavior changes in version 0.17.0
 
-These fixes can make code that previously ran without error raise an
-exception:
+- `KeyEncapsulation` and `Signature` raise `RuntimeError` naming the algorithm
+  when liboqs cannot create the native object. Previously this surfaced as a
+  `ValueError` that could be mistaken for an invalid key length.
 
-- A public key, ciphertext, or secret key of the wrong length raises
-  `ValueError`. An empty `secret_key` passed to the `KeyEncapsulation` or
-  `Signature` constructor also raises `ValueError` instead of being ignored.
-- Calling a `StatefulSignature` method after `free()` raises `RuntimeError`.
-  Previously it could crash, and `verify()` returned `False`.
-- `StatefulSignature.free()` erases the native secret key, so call
-  `export_secret_key()` first if you still need it.
+# Changes in liboqs 0.17.0 that liboqs-python users may notice
+
+See the
+[liboqs 0.17.0 release notes](https://github.com/open-quantum-safe/liboqs/blob/0.17.0/RELEASE.md)
+for the full list. In particular:
+
+- **Classic McEliece is disabled by default.** A liboqs built with default
+  options, including the one liboqs-python installs automatically, does not
+  include it. Configure liboqs with `-DOQS_ENABLE_KEM_CLASSIC_MCELIECE=ON` to
+  use it. liboqs 0.18.0 will remove Classic McEliece.
+- **UOV, MAYO and SNOVA were updated to NIST round 3.** The algorithm names are
+  unchanged, but most parameter sets have new key and signature sizes, and
+  keys and signatures from liboqs 0.16.0 do not work with 0.17.0.
+- **MQOM v2 was replaced by MQOM v3.** The `mqom2_*` algorithms are removed and
+  `mqom3_*` algorithms are added.
+- **New signature algorithms**: SQIsign, SDitH, QR-UOV and FAEST, all enabled
+  by default.
+- The ML-DSA external-μ variants (`ML-DSA-44-extmu`, `ML-DSA-65-extmu`,
+  `ML-DSA-87-extmu`), which liboqs-python supports since 0.16.0.1, are now
+  available in a liboqs release.
+- Building liboqs with OpenSSL, which is the default and is also what the
+  automatic installer does, requires OpenSSL 3.0 or newer.
 
 ## About
 
@@ -66,9 +83,9 @@ See in particular limitations on intended use.
 
 ## Release notes
 
-This release of liboqs-python was released on October 28, 2026. Its release
+This release of liboqs-python was released on TODO release date. Its release
 page on GitHub is
-https://github.com/open-quantum-safe/liboqs-python/releases/tag/0.16.0.2.
+https://github.com/open-quantum-safe/liboqs-python/releases/tag/0.17.0.
 
 ---
 
