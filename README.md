@@ -285,7 +285,7 @@ docker run -it oqs-python sh -c ". venv/bin/activate && python liboqs-python/exa
 Or, run the unit tests with
 
 ```shell
-docker run -it oqs-python sh -c ". venv/bin/activate && nose2 --verbose"
+docker run -it oqs-python sh -c ". venv/bin/activate && cd liboqs-python && nose2 --verbose"
 ```
 
 In case you want to use the Docker container as a development environment,

@@ -30,4 +30,4 @@ RUN git clone --depth 1 --branch main https://github.com/open-quantum-safe/liboq
 # Install liboqs-python
 ENV LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/lib
 ENV PYTHONPATH=$PYTHONPATH:/home/oqs/liboqs-python
-RUN . venv/bin/activate && cd liboqs-python && pip install . && cd $HOME
+RUN . venv/bin/activate && cd liboqs-python && pip install ".[dev]" && cd $HOME
