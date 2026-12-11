@@ -273,11 +273,12 @@ def _load_liboqs() -> ct.CDLL:
     except RuntimeError:
         # We don't have liboqs, so we try to install it automatically
         _install_liboqs(target_directory=oqs_install_dir, oqs_version_to_install=OQS_VERSION)
-        # Try loading it again
+        # Try loading it again. CMake installs into lib64 instead of lib on
+        # some distributions (e.g. Fedora, RHEL, openSUSE), so search both.
         try:
             liboqs = _load_shared_obj(
                 name="oqs",
-                additional_searching_paths=[oqs_lib_dir],
+                additional_searching_paths=[oqs_lib_dir, oqs_lib64_dir],
             )
             assert liboqs  # noqa: S101
         except RuntimeError:
