@@ -1083,13 +1083,16 @@ def get_supported_stateful_sig_mechanisms() -> tuple[str, ...]:
 
 
 def _filter_stfl_names(alg_name: str, alg_names: Iterable[str]) -> Optional[list[str]]:
-    """Filter and return only stateful signature algorithm names."""
+    """Return the names in `alg_names` of the same family (LMS, XMSS or XMSSMT) as `alg_name`."""
     if alg_name.startswith("LMS"):
         return [name for name in alg_names if name.startswith("LMS")]
-    if alg_name.startswith("XMSS"):
-        return [name for name in alg_names if name.startswith("XMSS")]
+    # Every XMSSMT name also starts with "XMSS", so check for XMSSMT first
     if alg_name.startswith("XMSSMT"):
         return [name for name in alg_names if name.startswith("XMSSMT")]
+    if alg_name.startswith("XMSS"):
+        return [
+            name for name in alg_names if name.startswith("XMSS") and not name.startswith("XMSSMT")
+        ]
     return None
 
 

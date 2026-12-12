@@ -124,23 +124,29 @@ def test_not_supported() -> None:
 
 
 def test_not_supported_message() -> None:
-    # An unknown XMSS name lists the supported XMSS algorithms in the message
-    xmss_names = [
-        name for name in oqs.get_supported_stateful_sig_mechanisms() if name.startswith("XMSS")
-    ]
-    try:
-        with oqs.StatefulSignature("XMSS-unknown"):
-            pass
-    except oqs.MechanismNotSupportedError as ex:
-        expected = "XMSS-unknown is not supported by OQS. Supported algorithms: " + ", ".join(
-            xmss_names
-        )
-        if str(ex) != expected:
-            msg = f"str(MechanismNotSupportedError) is {str(ex)!r}, expected {expected!r}"
-            raise AssertionError(msg) from ex
-    else:
-        msg = "oqs.MechanismNotSupportedError was not raised."
-        raise AssertionError(msg)
+    # An unknown name lists the supported algorithms of its own family in the message.
+    # Every XMSSMT name also starts with "XMSS", so XMSS and XMSSMT must not be mixed.
+    for alg_name, prefix in (
+        ("LMS_unknown", "LMS_"),
+        ("XMSS-unknown", "XMSS-"),
+        ("XMSSMT-unknown", "XMSSMT-"),
+    ):
+        family = [
+            name for name in oqs.get_supported_stateful_sig_mechanisms() if name.startswith(prefix)
+        ]
+        try:
+            with oqs.StatefulSignature(alg_name):
+                pass
+        except oqs.MechanismNotSupportedError as ex:
+            expected = f"{alg_name} is not supported by OQS. Supported algorithms: " + ", ".join(
+                family
+            )
+            if str(ex) != expected:
+                msg = f"str(MechanismNotSupportedError) is {str(ex)!r}, expected {expected!r}"
+                raise AssertionError(msg) from ex
+        else:
+            msg = f"oqs.MechanismNotSupportedError was not raised for {alg_name}."
+            raise AssertionError(msg)
 
 
 def test_not_enabled() -> None:
