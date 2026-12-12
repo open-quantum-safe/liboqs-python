@@ -382,6 +382,12 @@ class MechanismNotSupportedError(Exception):
         self.alg_name = alg_name
         self.message = f"{alg_name} is not supported by OQS" + supported_str
 
+    def __str__(self) -> str:
+        # __init__ does not pass the message to Exception.__init__ (so that
+        # self.args, and pickling, keep working from the constructor
+        # arguments), so str() and tracebacks would only show alg_name.
+        return self.message
+
 
 class MechanismNotEnabledError(MechanismNotSupportedError):
     """Exception raised when an algorithm is supported but not enabled by OQS."""
