@@ -521,6 +521,14 @@ class KeyEncapsulation(ct.Structure):
     ) -> None:
         self.free()
 
+    def _cleanse_secret_key(self) -> None:
+        """Securely erase the current secret key buffer, if there is one."""
+        if hasattr(self, "secret_key"):
+            native().OQS_MEM_cleanse(
+                ct.byref(self.secret_key),
+                self._kem.contents.length_secret_key,
+            )
+
     def generate_keypair_seed(self, seed: bytes) -> bytes:
         """
         Generate a new keypair using the provided seed and returns the public key.
@@ -541,6 +549,7 @@ class KeyEncapsulation(ct.Structure):
 
         c_seed = ct.create_string_buffer(seed, self._kem.contents.length_keypair_seed)
         public_key = ct.create_string_buffer(self._kem.contents.length_public_key)
+        self._cleanse_secret_key()
         self.secret_key = ct.create_string_buffer(self._kem.contents.length_secret_key)
 
         rv = native().OQS_KEM_keypair_derand(
@@ -561,6 +570,7 @@ class KeyEncapsulation(ct.Structure):
         If needed, the secret key can be obtained with export_secret_key().
         """
         public_key = ct.create_string_buffer(self._kem.contents.length_public_key)
+        self._cleanse_secret_key()
         self.secret_key = ct.create_string_buffer(self._kem.contents.length_secret_key)
         rv = native().OQS_KEM_keypair(
             self._kem,
@@ -674,11 +684,7 @@ class KeyEncapsulation(ct.Structure):
         """Releases the native resources. Calling it more than once is safe."""
         if not self._kem:
             return
-        if hasattr(self, "secret_key"):
-            native().OQS_MEM_cleanse(
-                ct.byref(self.secret_key),
-                self._kem.contents.length_secret_key,
-            )
+        self._cleanse_secret_key()
         native().OQS_KEM_free(self._kem)
         self._kem = None
 
@@ -820,6 +826,14 @@ class Signature(ct.Structure):
     ) -> None:
         self.free()
 
+    def _cleanse_secret_key(self) -> None:
+        """Securely erase the current secret key buffer, if there is one."""
+        if hasattr(self, "secret_key"):
+            native().OQS_MEM_cleanse(
+                ct.byref(self.secret_key),
+                self._sig.contents.length_secret_key,
+            )
+
     def generate_keypair(self) -> bytes:
         """
         Generate a new keypair and returns the public key.
@@ -829,6 +843,7 @@ class Signature(ct.Structure):
         public_key: ct.Array[ct.c_char] = ct.create_string_buffer(
             self._sig.contents.length_public_key,
         )
+        self._cleanse_secret_key()
         self.secret_key = ct.create_string_buffer(self._sig.contents.length_secret_key)
         rv = native().OQS_SIG_keypair(
             self._sig,
@@ -1003,11 +1018,7 @@ class Signature(ct.Structure):
         """Releases the native resources. Calling it more than once is safe."""
         if not self._sig:
             return
-        if hasattr(self, "secret_key"):
-            native().OQS_MEM_cleanse(
-                ct.byref(self.secret_key),
-                self._sig.contents.length_secret_key,
-            )
+        self._cleanse_secret_key()
         native().OQS_SIG_free(self._sig)
         self._sig = None
 
