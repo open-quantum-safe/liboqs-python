@@ -228,10 +228,12 @@ def test_not_enabled_message() -> None:
     if str(ex) != expected:
         msg = f"str(MechanismNotEnabledError) is {str(ex)!r}, expected {expected!r}"
         raise AssertionError(msg)
-    # The exception still pickles (e.g. across multiprocessing) with its message
-    pickled = pickle.dumps(oqs.MechanismNotEnabledError("ML-KEM-512"))
-    if str(pickle.loads(pickled)) != "ML-KEM-512 is supported but not enabled by OQS":  # noqa: S301
-        msg = "MechanismNotEnabledError lost its message when pickled"
+    # The exception still pickles (e.g. across multiprocessing) with its whole message.
+    # self.args holds only alg_name, so the list of enabled algorithms comes back only
+    # if the instance's attributes are restored, not rebuilt from the constructor.
+    restored = pickle.loads(pickle.dumps(ex))  # noqa: S301
+    if str(restored) != expected or restored.alg_name != "ML-KEM-512":
+        msg = f"MechanismNotEnabledError changed when pickled: {str(restored)!r}"
         raise AssertionError(msg)
 
 
