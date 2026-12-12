@@ -215,6 +215,17 @@ def test_free_twice() -> None:
             raise AssertionError(msg)
 
 
+def test_generate_keypair_cleanses_old_secret_key() -> None:
+    for alg_name in oqs.get_enabled_sig_mechanisms():
+        with oqs.Signature(alg_name) as sig:
+            sig.generate_keypair()
+            old_secret_key = sig.secret_key
+            sig.generate_keypair()
+            if any(old_secret_key.raw):
+                msg = f"{alg_name}: generate_keypair() left the old secret key in memory"
+                raise AssertionError(msg)
+
+
 def test_constructor_failure_frees() -> None:
     lib = oqs.native()
     real_free = lib.OQS_SIG_free
