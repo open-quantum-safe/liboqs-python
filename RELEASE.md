@@ -92,7 +92,7 @@ See in particular limitations on intended use.
 
 ## Release notes
 
-This release of liboqs-python was released on TODO release date. Its release
+This release of liboqs-python was released on December 12, 2026. Its release
 page on GitHub is
 https://github.com/open-quantum-safe/liboqs-python/releases/tag/0.17.0.
 

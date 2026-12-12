@@ -1,4 +1,4 @@
-# Version 0.17.0 - TODO release date
+# Version 0.17.0 - December 12, 2026
 
 - Updated to liboqs 0.17.0
 - Added `KeyEncapsulation.encap_secret_seed()`, which encapsulates
