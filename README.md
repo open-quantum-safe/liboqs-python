@@ -104,6 +104,11 @@ of the process.
 This is convenient in case you want to avoid installing liboqs manually, as
 described in the subsection above.
 
+Each liboqs-python release supports the liboqs release with the same major and
+minor version (for example, liboqs-python 0.17.x and liboqs 0.17.x); other
+liboqs versions are not tested, and importing liboqs-python warns if the
+versions differ.
+
 By default, liboqs-python installs the liboqs release that matches its own
 version; a maintenance release such as liboqs-python 0.16.0.1 installs liboqs
 0.16.0. Set the `PYOQS_VERSION` environment variable to override this:
