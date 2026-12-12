@@ -1,5 +1,6 @@
 import ctypes as ct
 import os
+import pickle
 import platform  # to learn the OS we're on
 import random
 from collections.abc import Callable
@@ -202,6 +203,36 @@ def test_not_enabled() -> None:
             else:
                 msg = "oqs.MechanismNotEnabledError was not raised."
                 raise AssertionError(msg)
+
+
+def test_not_supported_message() -> None:
+    try:
+        with oqs.KeyEncapsulation("unsupported_kem"):
+            pass
+    except oqs.MechanismNotSupportedError as ex:
+        expected = "unsupported_kem is not supported by OQS"
+        if str(ex) != expected:
+            msg = f"str(MechanismNotSupportedError) is {str(ex)!r}, expected {expected!r}"
+            raise AssertionError(msg) from ex
+    else:
+        msg = "oqs.MechanismNotSupportedError was not raised."
+        raise AssertionError(msg)
+
+
+def test_not_enabled_message() -> None:
+    ex = oqs.MechanismNotEnabledError("ML-KEM-512", enabled=["ML-KEM-768", "ML-KEM-1024"])
+    expected = (
+        "ML-KEM-512 is supported but not enabled by OQS. "
+        "Enabled algorithms: ML-KEM-768, ML-KEM-1024"
+    )
+    if str(ex) != expected:
+        msg = f"str(MechanismNotEnabledError) is {str(ex)!r}, expected {expected!r}"
+        raise AssertionError(msg)
+    # The exception still pickles (e.g. across multiprocessing) with its message
+    pickled = pickle.dumps(oqs.MechanismNotEnabledError("ML-KEM-512"))
+    if str(pickle.loads(pickled)) != "ML-KEM-512 is supported but not enabled by OQS":  # noqa: S301
+        msg = "MechanismNotEnabledError lost its message when pickled"
+        raise AssertionError(msg)
 
 
 def test_python_attributes() -> None:
