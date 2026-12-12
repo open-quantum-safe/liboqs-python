@@ -123,6 +123,26 @@ def test_not_supported() -> None:
         raise AssertionError(msg)
 
 
+def test_not_supported_message() -> None:
+    # An unknown XMSS name lists the supported XMSS algorithms in the message
+    xmss_names = [
+        name for name in oqs.get_supported_stateful_sig_mechanisms() if name.startswith("XMSS")
+    ]
+    try:
+        with oqs.StatefulSignature("XMSS-unknown"):
+            pass
+    except oqs.MechanismNotSupportedError as ex:
+        expected = "XMSS-unknown is not supported by OQS. Supported algorithms: " + ", ".join(
+            xmss_names
+        )
+        if str(ex) != expected:
+            msg = f"str(MechanismNotSupportedError) is {str(ex)!r}, expected {expected!r}"
+            raise AssertionError(msg) from ex
+    else:
+        msg = "oqs.MechanismNotSupportedError was not raised."
+        raise AssertionError(msg)
+
+
 def test_not_enabled() -> None:
     for alg_name in oqs.get_supported_stateful_sig_mechanisms():
         if alg_name not in oqs.get_enabled_stateful_sig_mechanisms():
