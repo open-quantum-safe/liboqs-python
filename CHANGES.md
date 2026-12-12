@@ -1,3 +1,28 @@
+# Version 0.17.0 - TODO release date
+
+- Updated to liboqs 0.17.0
+- Added `KeyEncapsulation.encap_secret_seed()`, which encapsulates
+  deterministically from a seed (only ML-KEM supports this in liboqs 0.17.0),
+  and the `length_encaps_seed` attribute; `KeyEncapsulation` now matches the
+  `OQS_KEM` layout of liboqs 0.17.0,
+  https://github.com/open-quantum-safe/liboqs-python/pull/167
+- Added `oqs.destroy()` and `oqs.thread_stop()`, which free the OpenSSL
+  objects that liboqs caches for the process and for the calling thread,
+  https://github.com/open-quantum-safe/liboqs-python/pull/169
+- `StatefulSignature` methods now hold a per-instance lock, so threads sharing
+  an instance cannot sign with the same one-time key, and `free()` waits for a
+  call in progress,
+  https://github.com/open-quantum-safe/liboqs-python/pull/168
+- Fixed `Signature.suf_cma` and `details["is_suf_cma"]`, which were always
+  `False`; `KeyEncapsulation` and `Signature` now raise `RuntimeError` naming
+  the algorithm when liboqs cannot create the native object,
+  https://github.com/open-quantum-safe/liboqs-python/pull/166
+- Fixed the `KeyEncapsulation` and `Signature` constructors leaking the native
+  struct when they raise, for example on a secret key of the wrong length,
+  https://github.com/open-quantum-safe/liboqs-python/pull/165
+- Added a GOVERNANCE file,
+  https://github.com/open-quantum-safe/liboqs-python/pull/164
+
 # Version 0.16.0.2 - October 28, 2026
 
 - Security fix: public keys, ciphertexts and secret keys of the wrong length
