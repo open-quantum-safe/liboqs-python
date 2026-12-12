@@ -382,6 +382,12 @@ class MechanismNotSupportedError(Exception):
         self.alg_name = alg_name
         self.message = f"{alg_name} is not supported by OQS" + supported_str
 
+    def __str__(self) -> str:
+        # __init__ does not pass the message to Exception.__init__ (so that
+        # self.args, and pickling, keep working from the constructor
+        # arguments), so str() and tracebacks would only show alg_name.
+        return self.message
+
 
 class MechanismNotEnabledError(MechanismNotSupportedError):
     """Exception raised when an algorithm is supported but not enabled by OQS."""
@@ -1077,13 +1083,16 @@ def get_supported_stateful_sig_mechanisms() -> tuple[str, ...]:
 
 
 def _filter_stfl_names(alg_name: str, alg_names: Iterable[str]) -> Optional[list[str]]:
-    """Filter and return only stateful signature algorithm names."""
+    """Return the names in `alg_names` of the same family (LMS, XMSS or XMSSMT) as `alg_name`."""
     if alg_name.startswith("LMS"):
         return [name for name in alg_names if name.startswith("LMS")]
-    if alg_name.startswith("XMSS"):
-        return [name for name in alg_names if name.startswith("XMSS")]
+    # Every XMSSMT name also starts with "XMSS", so check for XMSSMT first
     if alg_name.startswith("XMSSMT"):
         return [name for name in alg_names if name.startswith("XMSSMT")]
+    if alg_name.startswith("XMSS"):
+        return [
+            name for name in alg_names if name.startswith("XMSS") and not name.startswith("XMSSMT")
+        ]
     return None
 
 
