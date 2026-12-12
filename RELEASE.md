@@ -31,12 +31,21 @@ found at runtime, liboqs-python now installs liboqs 0.17.0 automatically.
 - The `KeyEncapsulation` and `Signature` constructors free the native struct
   when they raise, for example on a secret key of the wrong length. It
   previously leaked.
+- After installing liboqs automatically, liboqs-python also looks for it in
+  `lib64`, where CMake installs it on some distributions (Fedora, RHEL,
+  openSUSE). Previously the first import failed there with "Could not load
+  liboqs shared library", although the installation had succeeded.
 
 # Behavior changes in version 0.17.0
 
 - `KeyEncapsulation` and `Signature` raise `RuntimeError` naming the algorithm
   when liboqs cannot create the native object. Previously this surfaced as a
   `ValueError` that could be mistaken for an invalid key length.
+- `str()` of `MechanismNotSupportedError` and `MechanismNotEnabledError` is now
+  the full message, such as "ML-KEM-513 is not supported by OQS", which also
+  appears in tracebacks. It used to be only the algorithm name, which is still
+  available as the `alg_name` attribute. For an unknown LMS, XMSS or XMSSMT
+  name, the message lists the supported algorithms of that family.
 
 # Changes in liboqs 0.17.0 that liboqs-python users may notice
 

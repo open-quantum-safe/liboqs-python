@@ -20,6 +20,17 @@
 - Fixed the `KeyEncapsulation` and `Signature` constructors leaking the native
   struct when they raise, for example on a secret key of the wrong length,
   https://github.com/open-quantum-safe/liboqs-python/pull/165
+- `MechanismNotSupportedError` and `MechanismNotEnabledError` now show their
+  full message in `str()` and tracebacks, including the list of supported or
+  enabled algorithms, instead of only the algorithm name; the lists for XMSS
+  and XMSSMT no longer include each other's algorithms,
+  https://github.com/open-quantum-safe/liboqs-python/pull/175
+- Fixed the first import failing with "Could not load liboqs shared library"
+  when the automatic installation put liboqs in `lib64`, as on Fedora, RHEL
+  and openSUSE,
+  https://github.com/open-quantum-safe/liboqs-python/pull/171
+- Fixed the documented Docker command for running the unit tests,
+  https://github.com/open-quantum-safe/liboqs-python/pull/173
 - Added a GOVERNANCE file,
   https://github.com/open-quantum-safe/liboqs-python/pull/164
 
