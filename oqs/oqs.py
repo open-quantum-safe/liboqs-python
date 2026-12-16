@@ -138,16 +138,17 @@ def _load_shared_obj(
                 # https://stackoverflow.com/questions/856116/changing-ld-library-path-at-runtime-for-ctypes
                 # os.environ["LD_LIBRARY_PATH"] += os.path.abspath(path)
 
-    # Search typical locations
+    # Prefer an explicit installation, but keep system libraries ahead of $HOME/_oqs.
+    system_index = len(paths) if environ.get("OQS_INSTALL_PATH") else 0
     try:
         if found_lib := ctu.find_library(name):
-            paths.insert(0, Path(found_lib))
+            paths.insert(system_index, Path(found_lib))
     except:
         pass
 
     try:
         if found_lib := ctu.find_library("lib" + name):
-            paths.insert(0, Path(found_lib))
+            paths.insert(system_index, Path(found_lib))
     except:
         pass
 

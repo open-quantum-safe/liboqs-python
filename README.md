@@ -152,9 +152,11 @@ pip install liboqs-python
 ```
 
 The PyPI package contains only the Python wrapper; it does **not** bundle a
-compiled copy of liboqs. The first time you `import oqs`, liboqs-python uses a
-system-wide liboqs if one is available, or otherwise downloads, builds and
-installs the matching liboqs release automatically, as described in
+compiled copy of liboqs. By default, `import oqs` tries the system library
+before the installation in `$HOME/_oqs`. If you set `OQS_INSTALL_PATH`, it
+tries that installation first and falls back to the system library.
+If neither can be loaded, liboqs-python downloads, builds and installs
+the matching liboqs release automatically, as described in
 [Let liboqs-python install liboqs automatically](#let-liboqs-python-install-liboqs-automatically)
 above. Building liboqs from source requires git, CMake and a C compiler; see
 [Pre-requisites](#pre-requisites).
