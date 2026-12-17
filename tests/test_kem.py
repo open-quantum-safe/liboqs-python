@@ -290,6 +290,24 @@ def test_free_twice() -> None:
             raise AssertionError(msg)
 
 
+def test_generate_keypair_cleanses_old_secret_key() -> None:
+    for alg_name in oqs.get_enabled_kem_mechanisms():
+        with oqs.KeyEncapsulation(alg_name) as kem:
+            kem.generate_keypair()
+            old_secret_key = kem.secret_key
+            kem.generate_keypair()
+            if any(old_secret_key.raw):
+                msg = f"{alg_name}: generate_keypair() left the old secret key in memory"
+                raise AssertionError(msg)
+            if kem.length_keypair_seed == 0:
+                continue
+            old_secret_key = kem.secret_key
+            kem.generate_keypair_seed(os.urandom(kem.length_keypair_seed))
+            if any(old_secret_key.raw):
+                msg = f"{alg_name}: generate_keypair_seed() left the old secret key in memory"
+                raise AssertionError(msg)
+
+
 def test_constructor_failure_frees() -> None:
     lib = oqs.native()
     real_free = lib.OQS_KEM_free
