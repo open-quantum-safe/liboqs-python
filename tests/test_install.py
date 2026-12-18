@@ -117,6 +117,48 @@ def test_install_stops_at_first_failing_command() -> None:
     assert len(commands) == 1  # noqa: S101
 
 
+def test_only_explicit_install_path_takes_precedence_over_system_library() -> None:
+    prefix = Path("liboqs-install").absolute()
+    system_lib = "liboqs.so.1"
+    with (
+        mock.patch.dict(oqs.oqs.environ, {"OQS_INSTALL_PATH": str(prefix)}),
+        mock.patch.object(oqs.oqs.platform, "system", return_value="Linux"),
+        mock.patch.object(oqs.oqs.ctu, "find_library", return_value=system_lib),
+        mock.patch.object(oqs.oqs.ct.cdll, "LoadLibrary") as load,
+        mock.patch.object(oqs.oqs, "_install_liboqs") as install,
+    ):
+        oqs.oqs._load_liboqs()  # noqa: SLF001
+        load.assert_called_once_with(str(prefix / "lib" / "liboqs.so"))
+
+        # A missing explicit installation should still allow the system copy.
+        load.side_effect = [OSError, OSError, object()]  # lib, lib64, then system
+        oqs.oqs._load_liboqs()  # noqa: SLF001
+        load.assert_called_with(system_lib)
+
+        load.reset_mock(side_effect=True)
+        del oqs.oqs.environ["OQS_INSTALL_PATH"]
+        oqs.oqs._load_liboqs()  # noqa: SLF001
+        load.assert_called_once_with(system_lib)
+        install.assert_not_called()
+
+
+def test_empty_install_path_is_treated_as_unset() -> None:
+    # An empty value must not turn into a relative path, which would load (or
+    # install) liboqs from whatever directory Python happens to run in.
+    with (
+        mock.patch.dict(oqs.oqs.environ, {"OQS_INSTALL_PATH": ""}),
+        mock.patch.object(oqs.oqs.platform, "system", return_value="Linux"),
+        mock.patch.object(oqs.oqs, "_load_shared_obj") as load,
+    ):
+        oqs.oqs._load_liboqs()  # noqa: SLF001
+
+    default_dir = Path.home() / "_oqs"
+    load.assert_called_once_with(
+        name="oqs",
+        additional_searching_paths=[default_dir / "lib", default_dir / "lib64"],
+    )
+
+
 def test_load_after_install_searches_lib64() -> None:
     # CMake's GNUInstallDirs installs liboqs into lib64 on 64-bit Fedora, RHEL
     # and openSUSE, so the library must also be looked up there after liboqs
