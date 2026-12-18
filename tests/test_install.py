@@ -142,6 +142,23 @@ def test_only_explicit_install_path_takes_precedence_over_system_library() -> No
         install.assert_not_called()
 
 
+def test_empty_install_path_is_treated_as_unset() -> None:
+    # An empty value must not turn into a relative path, which would load (or
+    # install) liboqs from whatever directory Python happens to run in.
+    with (
+        mock.patch.dict(oqs.oqs.environ, {"OQS_INSTALL_PATH": ""}),
+        mock.patch.object(oqs.oqs.platform, "system", return_value="Linux"),
+        mock.patch.object(oqs.oqs, "_load_shared_obj") as load,
+    ):
+        oqs.oqs._load_liboqs()  # noqa: SLF001
+
+    default_dir = Path.home() / "_oqs"
+    load.assert_called_once_with(
+        name="oqs",
+        additional_searching_paths=[default_dir / "lib", default_dir / "lib64"],
+    )
+
+
 def test_load_after_install_searches_lib64() -> None:
     # CMake's GNUInstallDirs installs liboqs into lib64 on 64-bit Fedora, RHEL
     # and openSUSE, so the library must also be looked up there after liboqs

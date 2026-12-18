@@ -250,8 +250,8 @@ def _install_liboqs(
 
 
 def _load_liboqs() -> ct.CDLL:
-    if "OQS_INSTALL_PATH" in environ:
-        oqs_install_dir = Path(environ["OQS_INSTALL_PATH"])
+    if install_path := environ.get("OQS_INSTALL_PATH"):
+        oqs_install_dir = Path(install_path)
     else:
         home_dir = Path.home()
         oqs_install_dir = home_dir / "_oqs"
