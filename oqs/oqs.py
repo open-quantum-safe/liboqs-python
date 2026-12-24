@@ -690,7 +690,7 @@ class KeyEncapsulation(ct.Structure):
         self._kem = None
 
     def __repr__(self) -> str:
-        return f"Key encapsulation mechanism: {self._kem.contents.method_name.decode()}"
+        return f"Key encapsulation mechanism: {self.method_name.decode()}"
 
 
 native().OQS_KEM_new.restype = ct.POINTER(KeyEncapsulation)
@@ -1024,7 +1024,7 @@ class Signature(ct.Structure):
         self._sig = None
 
     def __repr__(self) -> str:
-        return f"Signature mechanism: {self._sig.contents.method_name.decode()}"
+        return f"Signature mechanism: {self.method_name.decode()}"
 
 
 native().OQS_SIG_new.restype = ct.POINTER(Signature)
