@@ -7,11 +7,11 @@ import logging
 from pathlib import Path
 from typing import Optional, Union
 
-from pyasn1.codec.der import encoder, decoder
-from pyasn1.type import univ, tag
+from pyasn1.codec.der import decoder, encoder
+from pyasn1.type import tag, univ
+from pyasn1_alt_modules import rfc5958
 
 import oqs
-from pyasn1_alt_modules import rfc5958
 
 _NAME_2_OIDS = {
     "hss": "1.2.840.113549.1.9.16.3.17",  # RFC 9708
@@ -93,9 +93,7 @@ def deserialize_stateful_signature_key(
     return private_key_bytes, public_key_bytes
 
 
-def _may_generate_stfl_key(
-    key_name: str, dir_name: str
-) -> tuple[Optional[bytes], Optional[bytes]]:
+def _may_generate_stfl_key(key_name: str, fpath: Path) -> tuple[Optional[bytes], Optional[bytes]]:
     """
     Decide whether to generate a stateful signature key for the given algorithm name.
 
@@ -103,17 +101,15 @@ def _may_generate_stfl_key(
     used in tests, specifically those starting with "XMSS-" and containing "_16_".
 
     :param key_name: The name of the stateful signature mechanism.
-    :param dir_name: The directory where the key files are stored.
+    :param fpath: Where to store the generated test key.
     :return: A tuple (private_key_bytes, public_key_bytes) if generated, else (None, None).
     """
-    alt_path = Path(str(dir_name).replace("xmss_xmssmt_keys", "tmp_keys", 1))
-    alt_fpath = alt_path / f"{key_name.replace('/', '_layers_', 1).lower()}.der"
     if key_name.startswith("XMSS-") and "_16_" in key_name:
-        Path(alt_path).mkdir(parents=True, exist_ok=True)
+        fpath.parent.mkdir(parents=True, exist_ok=True)
         with oqs.StatefulSignature(key_name) as stfl_sig:
             public_key_bytes = stfl_sig.generate_keypair()
             private_key_bytes = stfl_sig.export_secret_key()
-            serialize_stateful_signature_key(stfl_sig, public_key_bytes, str(alt_fpath))
+            serialize_stateful_signature_key(stfl_sig, public_key_bytes, str(fpath))
             return private_key_bytes, public_key_bytes
 
     return None, None
@@ -127,25 +123,19 @@ def gen_or_load_stateful_signature_key(
 
     :param key_name: The name of the stateful signature mechanism.
     :param dir_name: The directory where the key files are stored.
-    :return: A tuple (stateful_signature_object, public_key_bytes).
+    :return: A tuple (private_key_bytes, public_key_bytes) or (None, None).
     """
     key_file_name = key_name.replace("/", "_layers_", 1).lower()
     fpath = Path(dir_name) / f"{key_file_name}.der"
 
-    if Path(fpath).exists():
-        return deserialize_stateful_signature_key(key_file_name, dir_name=dir_name)
-
-    # Check alternative path for test keys, to avoid regenerating for every test run.
-    alt_path = Path(str(_KEY_DIR).replace("xmss_xmssmt_keys", "tmp_keys", 1))
-    alt_fpath = alt_path / f"{key_file_name}.der"
-    if Path(alt_fpath).exists():
-        private_key_bytes, public_key_bytes = deserialize_stateful_signature_key(
-            key_name, dir_name=alt_path
-        )
-        return private_key_bytes, public_key_bytes
+    # Keep generated test keys next to the requested fixture directory.
+    if fpath.parent.name == "xmss_xmssmt_keys" and not fpath.exists():
+        fpath = fpath.parent.with_name("tmp_keys") / fpath.name
+    if fpath.exists():
+        return deserialize_stateful_signature_key(key_name, dir_name=fpath.parent)
 
     # Opportunistic generation for fast XMSS parameter sets used in tests
-    return _may_generate_stfl_key(key_name, dir_name)
+    return _may_generate_stfl_key(key_name, fpath)
 
 
 if __name__ == "__main__":
