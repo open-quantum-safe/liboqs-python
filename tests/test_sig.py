@@ -215,6 +215,17 @@ def test_free_twice() -> None:
             raise AssertionError(msg)
 
 
+def test_repr_after_free() -> None:
+    for alg_name in oqs.get_enabled_sig_mechanisms():
+        expected = f"Signature mechanism: {alg_name}"
+        with oqs.Signature(alg_name) as sig:
+            before = repr(sig)
+        after = repr(sig)
+        if before != expected or after != expected:
+            msg = f"{alg_name}: repr() was {before!r} before free() and {after!r} after it"
+            raise AssertionError(msg)
+
+
 def test_generate_keypair_cleanses_old_secret_key() -> None:
     for alg_name in oqs.get_enabled_sig_mechanisms():
         with oqs.Signature(alg_name) as sig:
