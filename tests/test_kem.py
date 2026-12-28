@@ -412,6 +412,21 @@ def test_wrong_length_secret_key() -> None:
             )
 
 
+def test_export_secret_key_after_free() -> None:
+    for alg_name in oqs.get_enabled_kem_mechanisms():
+        with oqs.KeyEncapsulation(alg_name) as kem:
+            kem.generate_keypair()
+        try:
+            kem.export_secret_key()
+        except RuntimeError as ex:
+            if "freed" not in str(ex):
+                msg = f"{alg_name}: export_secret_key() raised an unexpected error: {ex}"
+                raise AssertionError(msg) from ex
+        else:
+            msg = f"{alg_name}: export_secret_key() did not raise after free()"
+            raise AssertionError(msg)
+
+
 if __name__ == "__main__":
     try:
         import nose2
