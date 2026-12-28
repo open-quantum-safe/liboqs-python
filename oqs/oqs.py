@@ -584,7 +584,14 @@ class KeyEncapsulation(ct.Structure):
         raise RuntimeError(msg)
 
     def export_secret_key(self) -> bytes:
-        """Export the secret key."""
+        """
+        Export the secret key.
+
+        :raises RuntimeError: If the instance has been freed.
+        """
+        if not self._kem:
+            msg = "KeyEncapsulation has been freed"
+            raise RuntimeError(msg)
         return bytes(self.secret_key)
 
     def encap_secret(self, public_key: Union[int, bytes]) -> tuple[bytes, bytes]:
@@ -857,7 +864,14 @@ class Signature(ct.Structure):
         raise RuntimeError(msg)
 
     def export_secret_key(self) -> bytes:
-        """Export the secret key."""
+        """
+        Export the secret key.
+
+        :raises RuntimeError: If the instance has been freed.
+        """
+        if not self._sig:
+            msg = "Signature has been freed"
+            raise RuntimeError(msg)
         return bytes(self.secret_key)
 
     def sign(self, message: bytes) -> bytes:
